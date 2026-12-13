@@ -1,0 +1,15 @@
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Development tasks: regenerate icon assets from the SVG source."
+publish = false
+
+[dependencies]
+resvg = "0.23"
+usvg = "0.23"
+tiny-skia = "0.6"
+fontdb = "0.9"
+png = "0.17"

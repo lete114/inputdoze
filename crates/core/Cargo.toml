@@ -1,0 +1,10 @@
+[package]
+name = "inputdoze-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "InputDoze core business models, session state machine, and capability registry."
+
+[dependencies]
+log = "0.4"

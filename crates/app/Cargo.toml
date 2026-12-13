@@ -1,0 +1,24 @@
+[package]
+name = "inputdoze-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "InputDoze application entry: window lifecycle, startup and shutdown."
+
+[[bin]]
+name = "inputdoze"
+path = "src/main.rs"
+
+[dependencies]
+cpui = { version = "0.1.4", features = ["i18n"] }
+inputdoze-core = { path = "../core" }
+inputdoze-input = { path = "../input" }
+inputdoze-platform = { path = "../platform" }
+inputdoze-storage = { path = "../storage" }
+inputdoze-ui = { path = "../ui" }
+log = "0.4"
+env_logger = "0.11"
+
+[build-dependencies]
+winresource = "0.1"

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- InputDoze app icon master.
+     Background: indigo gradient plate (macOS-style rounded square).
+     Glyph: the Dashboard product logo — a monitor with sleep "Zz" strokes
+     (docs/design/inputdoze_desktop_ui_prototype.html, ICONS.logo).
+     The committed icon.iconset/ and icon-taskbar.png are rendered from this
+     file offline; re-render them when this changes. The bundling script only
+     assembles the .icns. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#7c73f0"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plate)"/>
+  <g transform="translate(252,252) scale(21.6667)" fill="none" stroke="#ffffff"
+     stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="4" width="18" height="14" rx="4"/>
+    <path d="M9 11h2l-2 3h2"/>
+    <path d="M14 9h2.5l-2.5 3.5h2.5"/>
+    <path d="M8 21h8"/>
+  </g>
+</svg>

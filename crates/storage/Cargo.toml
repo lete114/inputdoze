@@ -1,0 +1,12 @@
+[package]
+name = "inputdoze-storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "InputDoze local preferences persistence."
+
+[dependencies]
+inputdoze-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"

@@ -1,0 +1,133 @@
+# Builds the release artifacts and opens a draft GitHub release.
+#
+# A push of a `v<version>` tag runs the whole pipeline; the tag must match
+# `workspace.package.version`, so a forgotten version bump fails here instead of
+# publishing mislabelled files. A manual run builds the same artifacts and stops
+# before any release is created, which is how the pipeline is tested.
+#
+# Signing: macOS builds are ad-hoc signed. Ad-hoc signing means macOS treats
+# every version as a new app, so an update asks for the Accessibility permission
+# again — documented in the README. A Developer ID certificate, notarization
+# credentials, or a SignPath token for Windows would be added as secrets on a
+# `release` environment and used by the signing steps, so only a tag run (and a
+# maintainer's approval) could reach them.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  prepare:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      tag: ${{ steps.read.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read and check the version
+        id: read
+        run: |
+          version="$(awk '/^\[workspace.package\]/{flag=1} flag && /^version = /{v=$3; gsub(/[" ,]/,"",v); print v; exit}' Cargo.toml)"
+          [ -n "$version" ] || { echo "::error::cannot read workspace.package.version"; exit 1; }
+          tag="v$version"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $tag"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "### InputDoze $version" >> "$GITHUB_STEP_SUMMARY"
+
+  macos:
+    name: macOS (arm64)
+    needs: prepare
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - name: Bundle and sign
+        run: release/macos/bundle.sh --target aarch64-apple-darwin --sign adhoc --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: target/InputDoze-*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows (x64)
+    needs: prepare
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - name: Install NSIS
+        run: choco install nsis --yes --no-progress
+      - name: Stage, install package, portable archive
+        run: |
+          pwsh release/windows/package.ps1 -Version ${{ needs.prepare.outputs.version }} -Task stage
+          pwsh release/windows/package.ps1 -Version ${{ needs.prepare.outputs.version }} -Task installer
+          pwsh release/windows/package.ps1 -Version ${{ needs.prepare.outputs.version }} -Task portable
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            target/InputDoze-*-setup.exe
+            target/InputDoze-*-portable.zip
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    # A manual run builds the artifacts but publishes nothing.
+    if: github.event_name == 'push'
+    needs: [prepare, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create or update the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          ls -l artifacts
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* \
+              --draft \
+              --title "InputDoze $VERSION" \
+              --generate-notes
+          fi

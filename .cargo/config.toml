@@ -1,0 +1,3 @@
+# `cargo xtask <task>` runs the repository tasks without a separate install.
+[alias]
+xtask = "run --package xtask --"

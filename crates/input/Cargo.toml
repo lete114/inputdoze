@@ -1,0 +1,12 @@
+[package]
+name = "inputdoze-input"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "InputDoze adapter between product business logic and raw input control."
+
+[dependencies]
+inputdoze-core = { path = "../core" }
+raw-input = "0.0.1-beta.2"
+log = "0.4"
