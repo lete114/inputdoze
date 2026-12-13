@@ -43,7 +43,13 @@ fn main() {
         .set("ProductVersion", &version)
         .set_version_info(winresource::VersionInfo::FILEVERSION, packed)
         .set_version_info(winresource::VersionInfo::PRODUCTVERSION, packed);
-    resource
-        .compile()
-        .expect("compile the Windows resources (rc.exe comes with the Windows SDK)");
+    resource.compile().unwrap_or_else(|err| {
+        panic!(
+            "cannot compile the Windows resources with '{:?}': {err}. \
+             Building for Windows needs the Windows SDK (rc.exe), which the \
+             Windows CI runner provides; cross-compiling from macOS needs \
+             llvm-rc.",
+            std::env::var("RC").unwrap_or_else(|_| "rc".to_owned())
+        )
+    });
 }

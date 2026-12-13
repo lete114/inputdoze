@@ -43,10 +43,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn advanced_is_not_gated_and_nothing_is_opened() {
+    fn no_gate_and_nothing_is_opened() {
         let platform = NoPermissionPlatform;
         assert_eq!(platform.permission_gate(), PermissionGate::NotRequired);
-        assert!(platform.advanced_permissions_granted());
+        assert!(platform.input_permissions_granted());
         assert!(!platform.open_permission_settings());
         assert!(!platform.request_permissions());
     }
