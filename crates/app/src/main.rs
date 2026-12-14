@@ -23,6 +23,10 @@
 //! drains one `Tick{now}`, and the controller auto-recovers at zero. The thread
 //! stops (`Arc<AtomicBool>`) as soon as the session leaves `Locked`.
 
+// A GUI application: without this, Windows allocates a console for the process
+// and shows a terminal window alongside the app.
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 use std::sync::{
     Arc, Mutex, OnceLock,
     atomic::{AtomicBool, Ordering},

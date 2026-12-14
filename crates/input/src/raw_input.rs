@@ -361,11 +361,12 @@ impl InputAdapter for RawInputAdapter {
             handle.unsubscribe();
         }
         self.esc_state.lock().unwrap().release();
-        // Observation owns the core lifecycle while it runs: a live session
-        // resets `esc_observing` in its own `stop()`, so reaching here means
-        // no session is running. `stop_core` also tears down Listen/Grab and
-        // joins the old thread before the session's core starts.
-        self.stop_core();
+        // Keep the core running: a pending start becomes a session moments
+        // later and reuses it. Tearing it down here started a second core whose
+        // teardown ran `unsubscribe_all` on the shared dispatcher, wiping the
+        // subscription the session had just made — input was blocked but Esc
+        // never reached the unlock watcher. `stop()` owns the core for the
+        // whole app lifetime once observation started it.
         self.esc_observing = false;
         log::debug!("ESC observation ended");
     }
