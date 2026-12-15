@@ -215,6 +215,13 @@ impl InputDoze {
                 }
             }));
         }
+        // Install the input hooks before any window exists, so the first
+        // session does not have to start the core (and the Esc observation
+        // during a start delay reuses it). A failure is not fatal: the app
+        // still opens and Start retries.
+        if let Err(reason) = adapter.start_core() {
+            log::warn!("input core unavailable at startup: {reason}");
+        }
         Self::build(Box::new(adapter), prefs, unlock_queue, waker_cell)
     }
 

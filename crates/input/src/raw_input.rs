@@ -159,11 +159,15 @@ impl RawInputAdapter {
     }
 
     /// Start the raw-input core event loop if it is not already running.
-    /// `Core::start()` blocks for its whole lifetime; probe for an early
-    /// synchronous hook-creation error — a still-running thread after the
-    /// probe is a healthy core. Never wait for its final Result here.
+    ///
+    /// Called once at app startup so the hooks exist before any window does,
+    /// and again from `start()` / `begin_esc_observation()` as a fallback
+    /// (already running is a no-op). `Core::start()` blocks for its whole
+    /// lifetime; probe for an early synchronous hook-creation error — a
+    /// still-running thread after the probe is a healthy core. Never wait for
+    /// its final Result here.
     /// Returns the failure reason when no healthy core could be started.
-    fn ensure_core_running(&mut self) -> Result<(), String> {
+    pub fn start_core(&mut self) -> Result<(), String> {
         if self.core_started {
             return Ok(());
         }
@@ -282,7 +286,7 @@ impl InputAdapter for RawInputAdapter {
         // Core::start() blocks for the whole session. Probe for an early
         // synchronous hook-creation error; a still-running thread after the
         // probe is a healthy core. Never wait for its final Result here.
-        if let Err(reason) = self.ensure_core_running() {
+        if let Err(reason) = self.start_core() {
             return Err(InputAdapterError::StartFailed(reason));
         }
 
@@ -343,7 +347,7 @@ impl InputAdapter for RawInputAdapter {
         // a running core the Listen dispatcher receives nothing. Failure
         // degrades honestly — ESC-cancel is unavailable during the delay and
         // the delay still locks as scheduled.
-        if let Err(reason) = self.ensure_core_running() {
+        if let Err(reason) = self.start_core() {
             log::warn!("ESC observation unavailable: {reason}");
             return;
         }
