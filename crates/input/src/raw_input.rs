@@ -183,9 +183,7 @@ impl RawInputAdapter {
         // toolkit's event loop exists, which also lets raw-input's own mouse
         // Raw Input registration take effect for MouseMove events.
         #[cfg(target_os = "windows")]
-        if let Err(reason) = crate::windows_raw_input::release_keyboard_raw_input() {
-            return Err(reason);
-        }
+        crate::windows_raw_input::release_keyboard_raw_input()?;
         debug_assert!(
             self.core_thread.is_none(),
             "a previous core thread must be joined before starting a new core"
