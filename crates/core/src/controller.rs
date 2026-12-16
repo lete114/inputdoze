@@ -197,6 +197,12 @@ impl AppController {
         self.adapter.esc_hold_elapsed()
     }
 
+    /// Let the adapter initialize its platform setup now that the UI event
+    /// loop and window exist. Safe to call once per app launch.
+    pub fn on_ui_ready(&mut self) {
+        self.adapter.on_ui_ready();
+    }
+
     /// Turn on observe-only ESC monitoring (pending-start delay). The adapter
     /// watches for the emergency-shortcut hold without intercepting input.
     pub fn begin_esc_observation(&mut self) {

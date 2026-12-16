@@ -149,6 +149,10 @@ struct PendingStart {
 pub struct InputDoze {
     controller: AppController,
     prefs: Preferences,
+    /// Whether the app has told the input adapter that the UI event loop and
+    /// window exist. Set on the first frame so the core starts after the UI
+    /// toolkit's own platform initialization.
+    input_ready: bool,
     /// A Start press waiting out its start delay; `None` when no delay runs.
     pending_start: Option<PendingStart>,
     /// Set when a pending start is cancelled and the Doze window must close;
@@ -215,13 +219,10 @@ impl InputDoze {
                 }
             }));
         }
-        // Install the input hooks before any window exists, so the first
-        // session does not have to start the core (and the Esc observation
-        // during a start delay reuses it). A failure is not fatal: the app
-        // still opens and Start retries.
-        if let Err(reason) = adapter.start_core() {
-            log::warn!("input core unavailable at startup: {reason}");
-        }
+        // The input core starts on the first UI frame, after the UI toolkit's
+        // event loop and window exist. Starting it earlier lets the toolkit's
+        // Windows Raw Input setup overwrite/conflict with raw-input's global
+        // hooks; see `RawInputAdapter::on_ui_ready`.
         Self::build(Box::new(adapter), prefs, unlock_queue, waker_cell)
     }
 
@@ -254,6 +255,7 @@ impl InputDoze {
         Self {
             controller: AppController::new(adapter, config),
             prefs,
+            input_ready: false,
             pending_start: None,
             close_doze: false,
             main_was_focused: true,
@@ -429,6 +431,13 @@ impl App for InputDoze {
         // Hand the CPUI waker to the Advanced ESC callback on the first frame.
         if self.waker_cell.lock().unwrap().is_none() {
             *self.waker_cell.lock().unwrap() = Some(ui.waker());
+        }
+
+        // The event loop and window now exist (CPUI/winit have done their own
+        // platform setup), so let the input adapter initialize its core.
+        if !self.input_ready {
+            self.input_ready = true;
+            self.controller.on_ui_ready();
         }
 
         // Appearance is a global, applied every frame to keep in step with the

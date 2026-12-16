@@ -10,3 +10,9 @@ description = "InputDoze adapter between product business logic and raw input co
 inputdoze-core = { path = "../core" }
 raw-input = "0.0.1-beta.2"
 log = "0.4"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_Input",
+] }

@@ -137,6 +137,10 @@ impl EscHoldState {
 /// Global input interception via raw-input's Core/Listen/Grab.
 pub struct RawInputAdapter {
     core_started: bool,
+    /// Whether a session currently owns the core/listener (between a
+    /// successful `start` and `stop`). Pending-start observation must not run
+    /// while a live session owns input.
+    session_active: bool,
     /// The thread running `Core::start()`; joined when the core is torn down.
     core_thread: Option<JoinHandle<()>>,
     unlock_hook: Option<CommandSink>,
@@ -150,6 +154,7 @@ impl RawInputAdapter {
     pub fn new() -> Self {
         Self {
             core_started: false,
+            session_active: false,
             core_thread: None,
             unlock_hook: None,
             esc_subscription: None,
@@ -170,6 +175,16 @@ impl RawInputAdapter {
     pub fn start_core(&mut self) -> Result<(), String> {
         if self.core_started {
             return Ok(());
+        }
+        // A GUI toolkit (winit 0.30, used by CPUI) registers keyboard Raw
+        // Input at event-loop creation. While our window is foreground that
+        // registration suppresses the low-level keyboard hook, so release it
+        // before installing raw-input's hooks. The core is started after the
+        // toolkit's event loop exists, which also lets raw-input's own mouse
+        // Raw Input registration take effect for MouseMove events.
+        #[cfg(target_os = "windows")]
+        if let Err(reason) = crate::windows_raw_input::release_keyboard_raw_input() {
+            return Err(reason);
         }
         debug_assert!(
             self.core_thread.is_none(),
@@ -275,6 +290,18 @@ impl Default for RawInputAdapter {
 }
 
 impl InputAdapter for RawInputAdapter {
+    /// Start the core after the UI event loop/window exists, so Windows Raw
+    /// Input setup happens after the toolkit's own registration. A failure is
+    /// not fatal here: the window still opens and `start` retries.
+    fn on_ui_ready(&mut self) {
+        if self.core_started {
+            return;
+        }
+        if let Err(reason) = self.start_core() {
+            log::warn!("input core unavailable at UI ready: {reason}");
+        }
+    }
+
     fn start(&mut self, devices: &[DeviceKind]) -> Result<Vec<DeviceResult>, InputAdapterError> {
         let flags = grab_flags_for(devices);
         if !flags.keyboard && !flags.mouse_move && !flags.mouse_button && !flags.mouse_wheel {
@@ -308,6 +335,7 @@ impl InputAdapter for RawInputAdapter {
             Grab::mouse_wheel(false);
         }
 
+        self.session_active = true;
         Ok(devices
             .iter()
             .map(|device| DeviceResult {
@@ -318,6 +346,7 @@ impl InputAdapter for RawInputAdapter {
     }
 
     fn stop(&mut self, devices: &[DeviceKind]) -> Result<Vec<DeviceResult>, InputAdapterError> {
+        self.session_active = false;
         if let Some(handle) = self.esc_subscription.take() {
             handle.unsubscribe();
         }
@@ -339,8 +368,10 @@ impl InputAdapter for RawInputAdapter {
     fn begin_esc_observation(&mut self) {
         // A live session owns the core and the listener; observation must not
         // take either over (that would tear the session's tap down while the
-        // UI still reports Locked).
-        if self.esc_observing || self.core_started {
+        // UI still reports Locked). A core pre-started by `on_ui_ready` is not
+        // a session: it has no listener subscription yet, so observation
+        // reuses it and starts listen-only monitoring.
+        if self.esc_observing || self.session_active {
             return;
         }
         // Observation rides on the same core event tap as a session: without
@@ -352,7 +383,9 @@ impl InputAdapter for RawInputAdapter {
             return;
         }
         Listen::start();
-        self.subscribe_esc_hold();
+        if self.esc_subscription.is_none() {
+            self.subscribe_esc_hold();
+        }
         self.esc_observing = true;
         log::debug!("ESC observation started");
     }

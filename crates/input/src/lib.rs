@@ -12,3 +12,5 @@
 
 pub mod adapter;
 pub mod raw_input;
+#[cfg(target_os = "windows")]
+mod windows_raw_input;

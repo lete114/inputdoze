@@ -63,6 +63,14 @@ pub trait InputAdapter: Send {
         None
     }
 
+    /// Called by the UI layer once the platform event loop and window exist,
+    /// before any session or observation starts.
+    ///
+    /// Adapters whose platform setup interacts with the UI toolkit's own
+    /// initialization can do that setup here instead of at construction time.
+    /// The default keeps adapters that need no UI-dependent setup unchanged.
+    fn on_ui_ready(&mut self) {}
+
     /// Enable observe-only ESC monitoring for the pending-start delay: watch
     /// for the emergency-shortcut hold without intercepting any input.
     /// Adapters without an observation mode keep the default no-op.
