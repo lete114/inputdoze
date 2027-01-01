@@ -219,10 +219,11 @@ impl InputDoze {
                 }
             }));
         }
-        // The input core starts on the first UI frame, after the UI toolkit's
-        // event loop and window exist. Starting it earlier lets the toolkit's
-        // Windows Raw Input setup overwrite/conflict with raw-input's global
-        // hooks; see `RawInputAdapter::on_ui_ready`.
+        // The input core starts on the first UI frame, after CPUI has set up
+        // the event loop and window. CPUI turns off winit's Raw Input device
+        // events when it builds the event loop; starting raw-input's core
+        // after that lets its own mouse Raw Input registration take effect;
+        // see `RawInputAdapter::on_ui_ready`.
         Self::build(Box::new(adapter), prefs, unlock_queue, waker_cell)
     }
 
@@ -433,8 +434,8 @@ impl App for InputDoze {
             *self.waker_cell.lock().unwrap() = Some(ui.waker());
         }
 
-        // The event loop and window now exist (CPUI/winit have done their own
-        // platform setup), so let the input adapter initialize its core.
+        // The event loop and window now exist (CPUI has finished its platform
+        // setup), so let the input adapter initialize its core.
         if !self.input_ready {
             self.input_ready = true;
             self.controller.on_ui_ready();
