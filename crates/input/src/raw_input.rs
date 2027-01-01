@@ -165,7 +165,7 @@ impl RawInputAdapter {
 
     /// Start the raw-input core event loop if it is not already running.
     ///
-    /// Called once at app startup so the hooks exist before any window does,
+    /// Called once the UI is ready so the hooks exist before any session does,
     /// and again from `start()` / `begin_esc_observation()` as a fallback
     /// (already running is a no-op). `Core::start()` blocks for its whole
     /// lifetime; probe for an early synchronous hook-creation error — a
@@ -176,14 +176,6 @@ impl RawInputAdapter {
         if self.core_started {
             return Ok(());
         }
-        // A GUI toolkit (winit 0.30, used by CPUI) registers keyboard Raw
-        // Input at event-loop creation. While our window is foreground that
-        // registration suppresses the low-level keyboard hook, so release it
-        // before installing raw-input's hooks. The core is started after the
-        // toolkit's event loop exists, which also lets raw-input's own mouse
-        // Raw Input registration take effect for MouseMove events.
-        #[cfg(target_os = "windows")]
-        crate::windows_raw_input::release_keyboard_raw_input()?;
         debug_assert!(
             self.core_thread.is_none(),
             "a previous core thread must be joined before starting a new core"
@@ -288,9 +280,11 @@ impl Default for RawInputAdapter {
 }
 
 impl InputAdapter for RawInputAdapter {
-    /// Start the core after the UI event loop/window exists, so Windows Raw
-    /// Input setup happens after the toolkit's own registration. A failure is
-    /// not fatal here: the window still opens and `start` retries.
+    /// Start the core after the UI event loop and window exist, so raw-input's
+    /// own mouse Raw Input registration is made after CPUI's event loop setup
+    /// (which turns off winit's Raw Input device events) and is not removed by
+    /// it. A failure is not fatal here: the window still opens and `start`
+    /// retries.
     fn on_ui_ready(&mut self) {
         if self.core_started {
             return;

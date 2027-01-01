@@ -7,9 +7,9 @@ license.workspace = true
 description = "InputDoze UI: Dashboard, Settings, Doze View, theme, and localization, built on CPUI."
 
 [dependencies]
-cpui = { version = "0.1.4", features = ["i18n"] }
+cpui = { version = "0.5.0", features = ["i18n"] }
 # Same version CPUI depends on: exposes the Shape geometry API its icon set,
 # needed to draw the touchpad and touchscreen glyphs CPUI does not carry.
-cpui-icons = "0.1.4"
+cpui-icons = "0.5.0"
 inputdoze-core = { path = "../core" }
 inputdoze-storage = { path = "../storage" }
